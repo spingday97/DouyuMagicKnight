@@ -118,7 +118,8 @@ public class MainActivity extends Activity {
                 super.onPageFinished(view, url);
                 CookieManager.getInstance().flush();
                 injectMagicKnightJs(view);
-            }view.postDelayed(() -> view.evaluateJavascript("(function(){return document.getElementById('d3-panel')?'1':'0';})()", v -> { if (!"\"1\"".equals(v) && cachedJs != null && !cachedJs.isEmpty()) view.evaluateJavascript(cachedJs, null); }), 1500);
+            view.postDelayed(() -> view.evaluateJavascript("(function(){return document.getElementById('d3-panel')?'1':'0';})()", v -> { if (!"\"1\"".equals(v) && cachedJs != null && !cachedJs.isEmpty()) view.evaluateJavascript(cachedJs, null); }), 1500);
+            }
         });
     }
 
