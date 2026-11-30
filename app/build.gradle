@@ -1,0 +1,37 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.spingday97.douyumagicknight'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.spingday97.douyumagicknight'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('../.keystore/release.jks')
+            storePassword System.getenv('KEYSTORE_PASSWORD') ?: 'douyumk123'
+            keyAlias System.getenv('KEY_ALIAS') ?: 'douyumk'
+            keyPassword System.getenv('KEY_PASSWORD') ?: 'douyumk123'
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
