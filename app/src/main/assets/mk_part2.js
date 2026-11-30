@@ -974,16 +974,16 @@
     if (MY_GEN !== window.__mkGen) return;
     const baseMs = clamp(Number(CONFIG.LOOP_MS || 450), 150, 3000);
     try {
-      if (flagOn(state.cfg.enabled, true)) {
+        if (flagOn('enabled')) {
         const fighting = inBattle();
         if (fighting) {
           _wasInBattle = true;
           await trySelectCard();
           await autoPickChests();
-          if (flagOn(state.cfg.autoMove, true) && typeof moveAI === 'function') {
+          if (flagOn('autoMove') && typeof moveAI === 'function') {
             safe(() => moveAI());
           }
-          if (flagOn(state.cfg.boostEnabled, false) && typeof statBoost === 'function') {
+          if (flagOn('boostEnabled') && typeof statBoost === 'function') {
             safe(() => statBoost());
           }
           await handlePauseOrDeath();
@@ -1021,7 +1021,8 @@
       saveCfg(state.cfg);
     }
   });
-
+  const isTop = safe(() => window === window.top, true);
+try {
   if (isTop) {
     setupUI();
     window.addEventListener('keydown', (e) => {
@@ -1035,6 +1036,7 @@
       }
     });
   }
+  } catch (err) { window.__mkBootErr = String(err && (err.stack || err)); }
 
   log('DouyuMagicKnight v7.5.2 part2 loaded');
   setTimeout(mainLoop, CONFIG.START_DELAY_MS || 1200);
