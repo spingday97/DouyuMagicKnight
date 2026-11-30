@@ -591,7 +591,7 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
     const p = getPlayerObj(win);
     if (!p || !p.data) return false;
     const d = p.data;
-    const def = d.default || (d.default = {});
+    const rawDef = d.default; const def = typeof rawDef === 'string' ? safe(() => JSON.parse(rawDef), {}) : (rawDef || {});
     const cfg = state.cfg || defaultCfg();
 
     const atkScale = clampNum(opts && opts.atkScale !== undefined ? opts.atkScale : cfg.atkScale, 1.0, 10.0, CONFIG.ATK_SCALE_DEFAULT);
@@ -647,10 +647,10 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
       }
     }
     if (flagOn('lockHP', false)) {
-      const maxHP = (d.default && Number(d.default.HP)) || Number(d.HP) || 0;
-      if (maxHP > 0 && Number(d.HP) !== maxHP) {
+      const maxHP = Math.max(Number(sp.wantHP) || 0, Number(sp.baseHP) || 0, Number(def.HP) || 0, Number(d.HP) || 0);
+      if (maxHP > 0) { if (Number(d.HP) !== maxHP) boostStats.heals++; if (d.default && typeof d.default === 'object' && Number(d.default.HP) < maxHP) d.default.HP = maxHP; const _fc = getFightS(win); if (_fc && _fc.launchData && _fc.launchData.hero) _fc.launchData.hero.hp = maxHP;
         d.HP = maxHP;
-        boostStats.heals++;
+        
       }
     }
 
@@ -677,19 +677,19 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
   const applyStats = (w) => {
     const win = w || getGameWindow();
     if (!win || !ownsGame(win)) return false;
-    const ok = safe(() => boostStats(win), false); const sp = state.statProbe; const probing = Boolean(sp && sp.active && !sp.done); if (flagOn('advOverride', false) && !probing) { safe(() => { const cfg = state.cfg || defaultCfg(); const p = getPlayerObj(win); const d = p && p.data; if (d && cfg.advSkillMulti != null) { let m = cfg.advSkillMulti; if (typeof m === 'string') { const s = m.trim(); m = s ? JSON.parse(s) : null; } if (m && typeof m === 'object' && Object.keys(m).length > 0) d.skillDamageMultipliers = Object.assign({}, d.skillDamageMultipliers || {}, m); } const fc = getFightS(win); if (fc) { const dc = fc.launchData && fc.launchData.localPropDropConfig; if (dc && typeof dc === 'object') { if (Number(cfg.advFireDrop) >= 0) dc.fireDropProbability = Number(cfg.advFireDrop); if (Number(cfg.advMagnetDrop) >= 0) dc.magnetDropProbability = Number(cfg.advMagnetDrop); if (Number(cfg.advHealthDrop) >= 0) dc.healthPotionDropProbability = Number(cfg.advHealthDrop); if (Number(cfg.advFireDmg) >= 0) dc.fireDamageMultiplier = Number(cfg.advFireDmg); if (Number(cfg.advHealPct) >= 0) dc.healthPotionMaxHpRecoveryRatio = Number(cfg.advHealPct); } if (Number(cfg.advMaxBoss) >= 0) fc.maxEnemyBossNum = Number(cfg.advMaxBoss); if (Number(cfg.advMaxRange) >= 0) fc.maxEnemyRangeNum = Number(cfg.advMaxRange); if (Number(cfg.advMaxNear) >= 0) fc.maxEnemyNearNum = Number(cfg.advMaxNear); if (Number(cfg.advMaxProp) >= 0) fc.maxPropNum = Number(cfg.advMaxProp); } }); } return ok;
+    const ok = safe(() => boostStats(win), false); const sp = state.statProbe; const probing = Boolean(sp && sp.active && !sp.done); if (flagOn('advOverride', false) && !probing) { safe(() => { const cfg = state.cfg || defaultCfg(); const p = getPlayerObj(win); const d = p && p.data; if (d && cfg.advSkillMulti != null) { let m = cfg.advSkillMulti; if (typeof m === 'string') { const s = m.trim(); m = s ? JSON.parse(s) : null; } if (m && typeof m === 'object' && Object.keys(m).length > 0) d.skillDamageMultipliers = Object.assign({}, d.skillDamageMultipliers || {}, m); } const fc = getFightS(win); if (fc) { const dc = fc.launchData && fc.launchData.localPropDropConfig; if (dc && typeof dc === 'object') { const toProb = (v) => { const n = Number(v); if (!Number.isFinite(n) || n < 0) return -1; return n > 1 ? Math.min(1, n / 100) : n; }; let fDrop = toProb(cfg.advFireDrop); let mDrop = toProb(cfg.advMagnetDrop); let hDrop = toProb(cfg.advHealthDrop); const dropSum = (fDrop >= 0 ? fDrop : 0) + (mDrop >= 0 ? mDrop : 0) + (hDrop >= 0 ? hDrop : 0); if (dropSum > 0.75) { const scale = 0.75 / dropSum; if (fDrop >= 0) fDrop *= scale; if (mDrop >= 0) mDrop *= scale; if (hDrop >= 0) hDrop *= scale; } if (fDrop >= 0) dc.fireDropProbability = fDrop; if (mDrop >= 0) dc.magnetDropProbability = mDrop; if (hDrop >= 0) dc.healthPotionDropProbability = hDrop; if (Number(cfg.advFireDmg) >= 0) dc.fireDamageMultiplier = Number(cfg.advFireDmg); const hPct = toProb(cfg.advHealPct); if (hPct >= 0) dc.healthPotionMaxHpRecoveryRatio = hPct; } if (Number(cfg.advMaxBoss) >= 0) fc.maxEnemyBossNum = Number(cfg.advMaxBoss); if (Number(cfg.advMaxRange) >= 0) fc.maxEnemyRangeNum = Number(cfg.advMaxRange); if (Number(cfg.advMaxNear) >= 0) fc.maxEnemyNearNum = Number(cfg.advMaxNear); if (Number(cfg.advMaxProp) >= 0) fc.maxPropNum = Number(cfg.advMaxProp); } }); } return ok;
   };
 
   const updateStatsTimer = (w) => {
     const shouldRun = Boolean(state.running && (flagOn('boostEnabled') || flagOn('lockHP', false) || flagOn('autoHeal')));
-    if (shouldRun && !state.statsTimer) {
+    const interval = flagOn('lockHP', false) ? 100 : CONFIG.BOOST_INTERVAL_MS; if (shouldRun && (!state.statsTimer || state.statsTimerInterval !== interval)) { if (state.statsTimer) clearInterval(state.statsTimer); state.statsTimerInterval = interval;
       state.statsTimer = setInterval(() => {
         if (!state.running) return;
         applyStats(w || getGameWindow());
-      }, CONFIG.BOOST_INTERVAL_MS);
+      }, interval);
     } else if (!shouldRun && state.statsTimer) {
       clearInterval(state.statsTimer);
-      state.statsTimer = 0;
+      state.statsTimer = 0; state.statsTimerInterval = 0;
     }
   };
 
@@ -708,8 +708,8 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
 
   const getFightView = (w) => {
     const win = w || getGameWindow();
-    if (!win || !win.app || typeof win.app.getView !== 'function') return null;
-    return memoTTL('fightView', 400, () => safe(() => win.app.getView('fight'), null));
+    if (!win) return null;
+    return memoTTL('fightView', 400, () => { const v = (win.app && typeof win.app.getView === 'function') ? safe(() => win.app.getView('fight'), null) : null; if (v && v.joystickInput) return v; const fs = getFightS(win); return (fs && fs.joystickInput) ? fs : v; });
   };
 
   const mCollectBullets = (w) => {
@@ -927,12 +927,7 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
     const mag = 0.84 + Math.random() * 0.16;
     const jx = clampNum(dx * mag, -1, 1, 0);
     const jy = clampNum(dy * mag, -1, 1, 0);
-    if (view.joystickInput && typeof view.joystickInput === 'object') {
-      view.joystickInput.x = jx;
-      view.joystickInput.y = jy;
-    } else {
-      view.joystickInput = { x: jx, y: jy };
-    }
+    const j = view && view.joystickInput; if (!j) return false; const r = Number(j.maxR) || 60; j.isUse = true; if (j.node) j.node.opacity = 255; if (j.dir) { j.dir.x = jx; j.dir.y = jy; j.dir.z = 0; } if (j.stickNode && typeof j.stickNode.setPosition === 'function') { j.stickNode.setPosition(jx * r, jy * r, 0); }
     moveState.driving = true;
     return true;
   };
@@ -941,12 +936,7 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
     if (!moveState.driving) return;
     moveState.driving = false;
     if (!view) return;
-    if (view.joystickInput && typeof view.joystickInput === 'object') {
-      view.joystickInput.x = 0;
-      view.joystickInput.y = 0;
-    } else {
-      view.joystickInput = { x: 0, y: 0 };
-    }
+    const j = view && view.joystickInput; if (!j) return; if (typeof j.deactiveTouch === 'function') { j.deactiveTouch(); } else { j.isUse = false; if (j.dir) { j.dir.x = 0; j.dir.y = 0; } }
   };
 
   const installManualDetect = (w) => {
@@ -959,7 +949,7 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
     safe(() => {
       const doc = win.document;
       if (doc && doc.addEventListener) {
-        const markTouch = () => { state._lastTouchAt = Date.now(); markManual(); }; doc.addEventListener('pointerdown', markTouch, { passive: true, capture: true });
+        const markTouch = (e) => { if (e && e.target && typeof e.target.closest === 'function' && e.target.closest('#d3-panel')) return; state._lastTouchAt = Date.now(); markManual(); }; doc.addEventListener('pointerdown', markTouch, { passive: true, capture: true });
         doc.addEventListener('touchstart', markTouch, { passive: true, capture: true });
         doc.addEventListener('keydown', markManual, { passive: true, capture: true });
       }
