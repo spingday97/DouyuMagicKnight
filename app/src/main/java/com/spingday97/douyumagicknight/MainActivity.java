@@ -2,10 +2,14 @@ package com.spingday97.douyumagicknight;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -32,6 +36,7 @@ public class MainActivity extends Activity {
     private static final String PREFS_NAME = "douyu_magic_knight_prefs";
     private static final String KEY_RID = "rid";
     private static final String KEY_KEEP_SCREEN_ON = "keep_screen_on";
+    private static final String KEY_FLOATING = "floating_enabled";
     private static final String DEFAULT_RID = "11921577";
     private static final String BASE_DOMAIN = "https://www.douyu.com/";
 
@@ -39,6 +44,8 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private String currentRid;
     private boolean keepScreenOn;
+    private boolean floatingEnabled;
+    private String cachedJs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,6 +60,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         currentRid = prefs.getString(KEY_RID, DEFAULT_RID);
         keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true);
+        floatingEnabled = prefs.getBoolean(KEY_FLOATING, false);
         applyKeepScreenOn();
 
         FrameLayout root = new FrameLayout(this);
@@ -113,8 +121,19 @@ public class MainActivity extends Activity {
     }
 
     private void injectMagicKnightJs(WebView view) {
+      if (cachedJs == null) {
+            String p1 = loadAsset("mk_part1.js");
+            String p2 = loadAsset("mk_part2.js");
+            cachedJs = (!p1.isEmpty() && !p2.isEmpty()) ? (p1 + "\n" + p2) : loadAsset("magic_knight.js");
+        }
+        if (!cachedJs.isEmpty()) {
+            view.evaluateJavascript(cachedJs, null);
+        }
+    }
+
+    private String loadAsset(String name) {
         try {
-            InputStream is = getAssets().open("magic_knight.js");
+            InputStream is = getAssets().open(name);
             BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder();
             String line;
@@ -122,9 +141,9 @@ public class MainActivity extends Activity {
                 sb.append(line).append('\n');
             }
             reader.close();
-            view.evaluateJavascript(sb.toString(), null);
+            return sb.toString();
         } catch (Exception e) {
-            e.printStackTrace();
+            return "";
         }
     }
 
@@ -145,8 +164,8 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
         );
-        lp.gravity = Gravity.TOP | Gravity.START;
-        lp.setMargins(24, 24, 0, 0);
+       lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.setMargins(0, dp(6), 0, 0);
         btn.setLayoutParams(lp);
 
         btn.setOnClickListener(new View.OnClickListener() {
@@ -160,10 +179,13 @@ public class MainActivity extends Activity {
 
     private void showMenuDialog() {
         String screenLabel = keepScreenOn ? "关闭屏幕常亮（当前：开启）" : "开启屏幕常亮（当前：关闭）";
+        String floatLabel = floatingEnabled ? "关闭系统悬浮窗" : "开启系统悬浮窗";
         String[] items = new String[]{
                 "切换房间号 (当前: " + currentRid + ")",
                 "去直播间页面",
                 "回到游戏页",
+                "登录斗鱼账号",
+                floatLabel,
                 screenLabel,
                 "刷新页面",
                 "清理缓存"
@@ -183,15 +205,21 @@ public class MainActivity extends Activity {
                             webView.loadUrl(getGameUrl());
                             break;
                         case 3:
+                            webView.loadUrl(BASE_DOMAIN + "member/login");
+                            break;
+                        case 4:
+                            toggleFloatingWindow();
+                            break;
+                        case 5:
                             keepScreenOn = !keepScreenOn;
                             prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, keepScreenOn).apply();
                             applyKeepScreenOn();
                             Toast.makeText(this, keepScreenOn ? "已开启屏幕常亮" : "已关闭屏幕常亮", Toast.LENGTH_SHORT).show();
                             break;
-                        case 4:
+                        case 6:
                             webView.reload();
                             break;
-                        case 5:
+                        case 7:
                             webView.clearCache(true);
                             webView.clearHistory();
                             Toast.makeText(this, "缓存已清理", Toast.LENGTH_SHORT).show();
@@ -237,6 +265,35 @@ public class MainActivity extends Activity {
 
     private String getRoomUrl() {
         return BASE_DOMAIN + currentRid;
+    }
+
+    private void toggleFloatingWindow() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+            Toast.makeText(this, "请先授予悬浮窗权限", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent serviceIntent = new Intent(this, FloatingKeepAliveService.class);
+        if (floatingEnabled) {
+            stopService(serviceIntent);
+            floatingEnabled = false;
+            Toast.makeText(this, "已关闭系统悬浮窗", Toast.LENGTH_SHORT).show();
+        } else {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent);
+            } else {
+                startService(serviceIntent);
+            }
+            floatingEnabled = true;
+            Toast.makeText(this, "已开启系统悬浮窗", Toast.LENGTH_SHORT).show();
+        }
+        prefs.edit().putBoolean(KEY_FLOATING, floatingEnabled).apply();
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
     @Override
