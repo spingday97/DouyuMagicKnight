@@ -546,13 +546,13 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
     return score;
   }
 
-  function pickCardIdx(cards) {
-    if (!Array.isArray(cards) || !cards.length) return -1;
-    const owned = ownedSkillTypes();
+  function pickCardIdx(opts) {
+    if (!Array.isArray(opts) || !opts.length) return -1;
+    const owned = ownedSkillTypes(); const hasSkill = opts.some(o => o && o.isPassive === false);
     let bestIdx = 0;
     let bestScore = -Infinity;
-    for (let i = 0; i < cards.length; i++) {
-      const sc = scoreOption(cards[i], owned);
+    for (let i = 0; i < opts.length; i++) {
+      const o = opts[i]; const sc = (!o || (hasSkill && o.isPassive !== false)) ? -1 : (scoreOption(o, owned) - (!hasSkill && /propRadius/i.test(String(o.type || o.id || o.name || '')) ? 10000 : 0));
       if (sc > bestScore) {
         bestScore = sc;
         bestIdx = i;
@@ -703,11 +703,11 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
           <div class="d3-sec-bd">
             ${mkCheck('d3-focuskeep', '防后台暂停', flagOn('focusKeep', true))}
             ${mkCheck('d3-advon', '启用高级参数覆盖', flagOn('advOverride', false))}
-            ${mkInput('d3-firedrop', '火球掉落 (-1不改)', c.advFireDrop ?? -1, 'number')}
-            ${mkInput('d3-magdrop', '磁铁掉落 (-1不改)', c.advMagnetDrop ?? -1, 'number')}
-            ${mkInput('d3-hpdrop', '回血掉落 (-1不改)', c.advHealthDrop ?? -1, 'number')}
+            ${mkInput('d3-firedrop', '火球掉落%（总和自动≤75%保经验） (-1不改)', c.advFireDrop ?? -1, 'number')}
+            ${mkInput('d3-magdrop', '磁铁掉落%（总和自动≤75%保经验） (-1不改)', c.advMagnetDrop ?? -1, 'number')}
+            ${mkInput('d3-hpdrop', '回血掉落%（总和自动≤75%保经验） (-1不改)', c.advHealthDrop ?? -1, 'number')}
             ${mkInput('d3-firedmg', '火球伤害 (-1不改)', c.advFireDmg ?? -1, 'number')}
-            ${mkInput('d3-healpct', '回血比例 (-1不改)', c.advHealPct ?? -1, 'number')}
+            ${mkInput('d3-healpct', '回血比例%（总和自动≤75%保经验） (-1不改)', c.advHealPct ?? -1, 'number')}
             ${mkInput('d3-maxboss', 'Boss上限 (-1不改)', c.advMaxBoss ?? -1, 'number')}
             ${mkInput('d3-maxrange', '远程上限 (-1不改)', c.advMaxRange ?? -1, 'number')}
             ${mkInput('d3-maxnear', '近战上限 (-1不改)', c.advMaxNear ?? -1, 'number')}
