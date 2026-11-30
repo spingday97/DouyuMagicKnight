@@ -1,5 +1,5 @@
   // ==================== 1. 节奏控制 ====================
-  const clamp = (v, lo, hi) => clampNum(v, lo, hi, lo); const nowMs = () => Date.now();
+  const clamp = (v, lo, hi) => clampNum(v, lo, hi, lo); const nowMs = () => Date.now(); const log = LOG; const warn = WARN; const isTop = safe(() => window === window.top, true); const gameManager = () => { const gw = getGameWindow(); if (!gw) return null; return { w: gw, fight: getFightNode(gw), fightS: getFightS(gw), player: getPlayerObj(gw) || findPlayerCtl(gw), M: typeof gw.M === 'function' ? gw.M : null, G: typeof gw.G === 'function' ? gw.G : null }; }; const battleInfo = () => { const gw = getGameWindow(); if (!gw) return null; const fight = getFightNode(gw); const fightS = getFightS(gw); const fd = safe(() => (typeof gw.M === 'function' ? gw.M('fight') : null), null); return { fight, fightS, fd, inBattle: !!(fight && fight.active) }; }; const findAll = (w, pred) => safe(() => { const win = w || getGameWindow(); if (!win) return []; if (typeof pred === 'string') { return win.document ? Array.from(win.document.querySelectorAll(pred)) : []; } const scene = win.cc && win.cc.director && win.cc.director.getScene(); if (!scene) return []; const out = []; const stack = [scene]; let guard = 0; while (stack.length && guard++ < 25000) { const n = stack.pop(); if (!n) continue; if (typeof pred === 'function' ? pred(n) : true) out.push(n); const cs = n.children; if (cs) for (let i = 0; i < cs.length; i++) stack.push(cs[i]); } return out; }, []);
 const PACE_STORE_KEY = '__mk_pace_v752__';
   const paceMem = {
     sessionBattles: 0,
@@ -76,11 +76,11 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
 
   function paceBlockInfo() {
     const cfg = state.cfg;
-    if (!flagOn(cfg.paceEnabled, true)) return { blocked: false, reason: '' };
+    if (!flagOn('paceEnabled', true)) return { blocked: false, reason: '' };
     const st = syncPaceState(false);
     const now = nowMs();
 
-    if (flagOn(cfg.sleepEnabled, false)) {
+    if (flagOn('sleepEnabled', false)) {
       const d = new Date();
       const curMin = d.getHours() * 60 + d.getMinutes();
       const sMin = Number(st.sleepStartMin || 60);
@@ -108,7 +108,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
     const now = nowMs();
     const nextBattles = (st.sessionBattles || 0) + 1;
     const limit = Math.max(1, Number(st.sessionLimit || 8));
-    if (flagOn(cfg.paceEnabled, true) && nextBattles >= limit) {
+    if (flagOn('paceEnabled', true) && nextBattles >= limit) {
       const restMin = clamp(Number(cfg.paceRestMinSec ?? 180), 10, 3600);
       const restMax = clamp(Number(cfg.paceRestMaxSec ?? 480), restMin, 7200);
       const restMs = randInt(restMin, restMax) * 1000;
@@ -124,7 +124,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
     } else {
       const gapMin = clamp(Number(cfg.paceGapMinMs ?? 1200), 0, 60000);
       const gapMax = clamp(Number(cfg.paceGapMaxMs ?? 3800), gapMin, 120000);
-      const delayMs = flagOn(cfg.paceEnabled, true) ? randInt(gapMin, gapMax) : 0;
+      const delayMs = flagOn('paceEnabled', true) ? randInt(gapMin, gapMax) : 0;
       writePaceStore({
         sessionBattles: nextBattles,
         nextBattleDelayUntil: delayMs > 0 ? now + delayMs : 0,
@@ -135,18 +135,11 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
 
   // ==================== 2. 开局与结算 ====================
   function inBattle() {
-    const gm = safe(() => gameManager()) || {};
-    if (gm.isFighting || gm.inBattle || gm.fighting) return true;
-    const bi = safe(() => battleInfo()) || {};
-    if (bi && (bi.isPlaying || bi.inBattle || bi.battleState === 1 || bi.state === 1)) return true;
-    const gw = getGameWindow();
-    const nodes = findAll(gw, 'StartPanel', 'MainUI', 'HomePanel');
-    const fightingBtn = findAll(gw, 'PauseBtn', 'SkillBar', 'Joystick');
-    return fightingBtn.length > 0 && nodes.length === 0;
+  const gw = getGameWindow(); if (!gw) return false; const fight = getFightNode(gw); if (!fight || !fight.active) return false; const ctl = findPlayerCtl(gw); return !(ctl && ctl.state && ctl.state.lose);
   }
 
   async function tryStartGame() {
-    if (!flagOn(state.cfg.autoStart, true)) return false;
+    if (!flagOn('autoStart', true)) return false;
     const block = paceBlockInfo();
     if (block.blocked) return false;
     if (inBattle()) return false;
@@ -175,7 +168,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
   async function handlePauseOrDeath() {
     const gw = getGameWindow();
     const gm = safe(() => gameManager());
-    if (gm && gm.isDead && typeof gm.revive === 'function' && flagOn(state.cfg.autoRevive, false)) {
+    if (gm && gm.isDead && typeof gm.revive === 'function' && flagOn('autoRevive', false)) {
       try { gm.revive(); return true; } catch (_) {}
     }
     const resumeBtns = findAll(gw, 'BtnResume', 'ResumeBtn', 'ContinueBtn');
@@ -402,7 +395,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
   }
 
   async function autoOpenBoxIfAny() {
-    if (!flagOn(state.cfg.autoOpenBox, false)) return false;
+    if (!flagOn('autoOpenBox', false)) return false;
     if (!boxRid()) return false;
     const minInterval = Math.max(15000, Number(state.cfg.boxIntervalMs ?? 60000));
     if (nowMs() - BOX_MOD.lastRunAt < minInterval) return false;
@@ -451,7 +444,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
   }
 
   function shouldSwitchHero() {
-    if (!flagOn(state.cfg.autoSwitchHero, false)) return false;
+    if (!flagOn('autoSwitchHero', false)) return false;
     const cur = currentHeroAsset();
     const done = heroRoundsDone(cur);
     const limit = heroRoundsPerFor(cur);
@@ -606,7 +599,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
       score += Number(state.cfg.ownedSkillWeight ?? 15);
     }
     if (card.level && Number(card.level) > 1) score += Number(card.level) * 5;
-    if (/治疗|回血|生命/.test(name) && flagOn(state.cfg.autoHeal, true)) score += 12;
+    if (/治疗|回血|生命/.test(name) && flagOn('autoHeal', true)) score += 12;
     return score;
   }
 
@@ -634,7 +627,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
   let _lastPopupAt = 0;
   async function trySelectCard() {
     if (Date.now() - (state._lastTouchAt || 0) < 3000) return false;
-    if (!flagOn(state.cfg.autoSkill, true)) return false;
+    if (!flagOn('autoSkill', true)) return false;
     const gw = getGameWindow();
     const gm = safe(() => gameManager());
     const skillPanel = findAll(gw, 'SkillSelectPanel', 'CardSelectPanel', 'LevelUpPanel')[0];
@@ -718,21 +711,21 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
         <div class="d3-sec">
           <div class="d3-sec-hd"><span>1. 挂机设置</span><span>▾</span></div>
           <div class="d3-sec-bd">
-            ${mkCheck('f-enabled', '总开关启用', flagOn(c.enabled, true))}
-            ${mkCheck('f-autoStart', '自动开局', flagOn(c.autoStart, true))}
-            ${mkCheck('f-autoRevive', '死亡自动复活', flagOn(c.autoRevive, false))}
+            ${mkCheck('f-enabled', '总开关启用', flagOn('enabled', true))}
+            ${mkCheck('f-autoStart', '自动开局', flagOn('autoStart', true))}
+            ${mkCheck('f-autoRevive', '死亡自动复活', flagOn('autoRevive', false))}
             ${mkInput('f-maxRounds', '最大局数(0不限)', c.maxRounds ?? 0, 'number')}
           </div>
         </div>
         <div class="d3-sec closed">
           <div class="d3-sec-hd"><span>2. 节奏/作息</span><span>▾</span></div>
           <div class="d3-sec-bd">
-            ${mkCheck('f-paceEnabled', '启用拟人节奏', flagOn(c.paceEnabled, true))}
+            ${mkCheck('f-paceEnabled', '启用拟人节奏', flagOn('paceEnabled', true))}
             ${mkInput('f-paceSessionMin', '每轮最少局数', c.paceSessionMin ?? 6, 'number')}
             ${mkInput('f-paceSessionMax', '每轮最多局数', c.paceSessionMax ?? 12, 'number')}
             ${mkInput('f-paceRestMinSec', '阶段休息最短(秒)', c.paceRestMinSec ?? 180, 'number')}
             ${mkInput('f-paceRestMaxSec', '阶段休息最长(秒)', c.paceRestMaxSec ?? 480, 'number')}
-            ${mkCheck('f-sleepEnabled', '启用夜间作息', flagOn(c.sleepEnabled, false))}
+            ${mkCheck('f-sleepEnabled', '启用夜间作息', flagOn('sleepEnabled', false))}
             ${mkInput('f-sleepStartMin', '休眠开始(分钟)', c.sleepStartMin ?? 60, 'number')}
             ${mkInput('f-sleepEndMin', '休眠结束(分钟)', c.sleepEndMin ?? 450, 'number')}
           </div>
@@ -740,7 +733,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
         <div class="d3-sec closed">
           <div class="d3-sec-hd"><span>3. 技能设置(排序与文本匹配)</span><span>▾</span></div>
           <div class="d3-sec-bd">
-            ${mkCheck('f-autoSkill', '自动选卡', flagOn(c.autoSkill, true))}
+            ${mkCheck('f-autoSkill', '自动选卡', flagOn('autoSkill', true))}
             ${mkInput('f-skillPriority', '优先级关键词/正则', c.skillPriority ?? '斩击,飞剑,火球,雷击,护盾,攻击,暴击')}
             ${mkInput('f-atkCardWeight', '攻击卡加权', c.atkCardWeight ?? 25, 'number')}
             ${mkInput('f-ownedSkillWeight', '已有技能加权', c.ownedSkillWeight ?? 15, 'number')}
@@ -749,17 +742,17 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
         <div class="d3-sec closed">
           <div class="d3-sec-hd"><span>4. 走位避伤</span><span>▾</span></div>
           <div class="d3-sec-bd">
-            ${mkCheck('f-autoMove', '自动走位', flagOn(c.autoMove, true))}
+            ${mkCheck('f-autoMove', '自动走位', flagOn('autoMove', true))}
             ${mkInput('f-moveAvoidRadius', '避伤半径', c.moveAvoidRadius ?? 120, 'number')}
-            ${mkCheck('f-autoHeal', '低血优先回血', flagOn(c.autoHeal, true))}
+            ${mkCheck('f-autoHeal', '低血优先回血', flagOn('autoHeal', true))}
             ${mkInput('f-healThreshold', '回血阈值(0-1)', c.healThreshold ?? 0.5, 'number')}
           </div>
         </div>
         <div class="d3-sec closed">
           <div class="d3-sec-hd"><span>5. 增强设置</span><span>▾</span></div>
           <div class="d3-sec-bd">
-            ${mkCheck('f-boostEnabled', '属性增强', flagOn(c.boostEnabled, false))}
-                    ${mkCheck('d3-lockhp', '锁血（锁定满血）', flagOn(c.lockHP, true))}
+            ${mkCheck('f-boostEnabled', '属性增强', flagOn('boostEnabled', false))}
+                    ${mkCheck('d3-lockhp', '锁血（锁定满血）', flagOn('lockHP', true))}
             ${mkInput('f-atkScale', '攻击倍率', c.atkScale ?? 1, 'number')}
             ${mkInput('f-hpScale', '生命倍率', c.hpScale ?? 1, 'number')}
           </div>
@@ -767,14 +760,14 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
         <div class="d3-sec closed">
           <div class="d3-sec-hd"><span>6. 宝箱设置</span><span>▾</span></div>
           <div class="d3-sec-bd">
-            ${mkCheck('f-autoBox', '局内自动吸宝箱', flagOn(c.autoBox, true))}
+            ${mkCheck('f-autoBox', '局内自动吸宝箱', flagOn('autoBox', true))}
             ${mkInput('f-chestRadius', '吸附半径', c.chestRadius ?? 9999, 'number')}
           </div>
         </div>
         <div class="d3-sec closed">
           <div class="d3-sec-hd"><span>7. 换英雄设置</span><span>▾</span></div>
           <div class="d3-sec-bd">
-            ${mkCheck('f-autoSwitchHero', '自动轮换英雄', flagOn(c.autoSwitchHero, false))}
+            ${mkCheck('f-autoSwitchHero', '自动轮换英雄', flagOn('autoSwitchHero', false))}
             ${mkInput('f-heroRoster', '英雄名单', c.heroRoster ?? Object.keys(HERO_BY_ASSET).join(','))}
             ${mkInput('f-heroDefaultRounds', '默认每人局数', c.heroDefaultRounds ?? 5, 'number')}
             ${mkInput('f-heroRoundsMap', '单独指定(如hero_01:10)', c.heroRoundsMap ?? '')}
@@ -783,7 +776,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
         <div class="d3-sec closed">
           <div class="d3-sec-hd"><span>8. 自动开箱</span><span>▾</span></div>
           <div class="d3-sec-bd">
-            ${mkCheck('f-autoOpenBox', '启用自动开箱', flagOn(c.autoOpenBox, false))}
+            ${mkCheck('f-autoOpenBox', '启用自动开箱', flagOn('autoOpenBox', false))}
             ${mkInput('f-roomId', '房间号(RID)', c.roomId ?? '')}
             ${mkInput('f-boxKeyword', '宝箱关键词', c.boxKeyword ?? '')}
             ${mkInput('f-boxMinCount', '最低开箱数量', c.boxMinCount ?? 1, 'number')}
@@ -792,8 +785,8 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
         <div class="d3-sec closed fold" data-sec="adv">
           <div class="d3-sec-hd"><span>9. 高级倍率 / 掉落（默认关）</span><span>▾</span></div>
           <div class="d3-sec-bd">
-            ${mkCheck('d3-focuskeep', '防后台暂停', flagOn(c.focusKeep, true))}
-            ${mkCheck('d3-advon', '启用高级参数覆盖', flagOn(c.advOverride, false))}
+            ${mkCheck('d3-focuskeep', '防后台暂停', flagOn('focusKeep', true))}
+            ${mkCheck('d3-advon', '启用高级参数覆盖', flagOn('advOverride', false))}
             ${mkInput('d3-firedrop', '火球掉落 (-1不改)', c.advFireDrop ?? -1, 'number')}
             ${mkInput('d3-magdrop', '磁铁掉落 (-1不改)', c.advMagnetDrop ?? -1, 'number')}
             ${mkInput('d3-hpdrop', '回血掉落 (-1不改)', c.advHealthDrop ?? -1, 'number')}
@@ -1042,7 +1035,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
   }
 
   async function autoPickChests() {
-    if (!flagOn(state.cfg.autoBox, true)) return false;
+    if (!flagOn('autoBox', true)) return false;
     if (!inBattle()) return false;
     const gm = safe(() => gameManager());
     const player = safe(() => gm && (gm.player || gm.hero));
@@ -1081,12 +1074,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
           _wasInBattle = true;
           await trySelectCard();
           await autoPickChests();
-          if (flagOn('autoMove') && typeof moveAI === 'function') {
-            safe(() => moveAI());
-          }
-          if (flagOn('boostEnabled') && typeof statBoost === 'function') {
-            safe(() => statBoost());
-          }
+            const gw = getGameWindow();    if (flagOn('autoMove')) updateMoveTimer(gw); if (flagOn('boostEnabled') || flagOn('lockHP') || flagOn('autoHeal')) { updateStatsTimer(gw); applyStats(gw); }
           await handlePauseOrDeath();
         } else {
           const stopped = await handleFightStop();
@@ -1122,7 +1110,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
       saveCfg(state.cfg);
     }
   });
-  const isTop = safe(() => window === window.top, true);
+  
 try {
   if (isTop) {
     setupUI();
