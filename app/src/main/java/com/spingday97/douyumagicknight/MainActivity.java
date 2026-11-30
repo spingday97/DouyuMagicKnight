@@ -118,7 +118,7 @@ public class MainActivity extends Activity {
                 super.onPageFinished(view, url);
                 CookieManager.getInstance().flush();
                 injectMagicKnightJs(view);
-            }
+            }view.postDelayed(() -> view.evaluateJavascript("(function(){return document.getElementById('d3-panel')?'1':'0';})()", v -> { if (!"\"1\"".equals(v) && cachedJs != null && !cachedJs.isEmpty()) view.evaluateJavascript(cachedJs, null); }), 1500);
         });
     }
 
@@ -190,7 +190,7 @@ public class MainActivity extends Activity {
                 floatLabel,
                 screenLabel,
                 "刷新页面",
-                "清理缓存"
+                "清理缓存", "检查脚本状态 / 强制重注"
         };
 
         new AlertDialog.Builder(this)
@@ -226,7 +226,7 @@ public class MainActivity extends Activity {
                             webView.clearHistory();
                             Toast.makeText(this, "缓存已清理", Toast.LENGTH_SHORT).show();
                             break;
-                    }
+                    }case 8: webView.evaluateJavascript("(function(){var p=!!document.getElementById('d3-panel');var e=window.__mkBootErr||'';return (p?'1':'0')+'|'+e;})()", val -> { String raw = (val != null && val.length() >= 2 && val.startsWith("\"") && val.endsWith("\"")) ? val.substring(1, val.length() - 1) : String.valueOf(val); boolean hasPanel = raw.startsWith("1|"); String err = raw.contains("|") ? raw.substring(raw.indexOf('|') + 1) : ""; if (!hasPanel) { if (cachedJs == null) injectMagicKnightJs(webView); else webView.evaluateJavascript(cachedJs, null); } new AlertDialog.Builder(this).setTitle("脚本状态").setMessage("面板存在: " + hasPanel + (err.isEmpty() ? "" : "\n错误: " + err) + (!hasPanel ? "\n已尝试重注 cachedJs" : "")).setPositiveButton("确定", null).show(); }); break;
                 })
                 .setNegativeButton("取消", null)
                 .show();
