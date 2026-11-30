@@ -144,72 +144,15 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
     if (block.blocked) return false;
     if (inBattle()) return false;
 
-    const gw = getGameWindow();
-    const gm = safe(() => gameManager());
-    if (gm && typeof gm.startGame === 'function') {
-      try {
-        gm.startGame();
-        return true;
-      } catch (_) {}
-    }
-
-    const startBtns = findAll(gw, 'StartBtn', 'BtnStart', 'startBtn', 'btn_start', 'PlayBtn');
-    for (const c of startBtns) {
-      const node = c.node || c;
-      if (!node || node.activeInHierarchy === false) continue;
-      try {
-        if (typeof c.onClick === 'function') { c.onClick(); return true; }
-        if (node.emit) { node.emit('click'); return true; }
-      } catch (_) {}
-    }
-    return false;
+   const gw = getGameWindow(); const doc = (gw && gw.document) || document; if (!doc) return false; const gameBtn = safe(() => doc.querySelector('button[data-type="game"]')); if (gameBtn && gameBtn.offsetParent !== null) { gameBtn.click(); return true; } const btns = Array.from(doc.querySelectorAll('button')); for (const btn of btns) { if (!btn || btn.offsetParent === null) continue; const txt = (btn.innerText || btn.textContent || '').trim(); if (CONFIG.START_BTN_PATTERNS && CONFIG.START_BTN_PATTERNS.some((p) => (p instanceof RegExp ? p.test(txt) : txt.includes(p)))) { btn.click(); return true; } } return false;
   }
 
   async function handlePauseOrDeath() {
-    const gw = getGameWindow();
-    const gm = safe(() => gameManager());
-    if (gm && gm.isDead && typeof gm.revive === 'function' && flagOn('autoRevive', false)) {
-      try { gm.revive(); return true; } catch (_) {}
-    }
-    const resumeBtns = findAll(gw, 'BtnResume', 'ResumeBtn', 'ContinueBtn');
-    for (const c of resumeBtns) {
-      const node = c.node || c;
-      if (node && node.activeInHierarchy !== false) {
-        try {
-          if (typeof c.onClick === 'function') { c.onClick(); return true; }
-          if (node.emit) { node.emit('click'); return true; }
-        } catch (_) {}
-      }
-    }
-    return false;
+   const gw = getGameWindow(); if (!gw) return false; const pNode = safe(() => getPauseNode(gw)); if (!pNode || pNode.active === false || pNode.activeInHierarchy === false) return false; const comps = pNode._components || []; const r = comps.find((c) => c && (c.mode !== undefined || typeof c.exitGame === 'function')); if (r && r.mode === 'death') { if (typeof r.exitGame === 'function') { r.exitGame(); return true; } } const fs = safe(() => getFightS(gw)); if (fs && typeof fs.resumeFromPause === 'function') { fs.resumeFromPause(); return true; } return false;
   }
 
-  async function handleFightStop() {
-    const gw = getGameWindow();
-    const gm = safe(() => gameManager());
-    const bi = safe(() => battleInfo());
-    const stopped = !!(
-      (gm && (gm.isEnd || gm.isSettlement || gm.fightStop)) ||
-      (bi && (bi.isEnd || bi.settled || bi.battleState === 2))
-    );
-    if (!stopped) return false;
-
-    const okBtns = findAll(gw, 'BtnConfirm', 'ConfirmBtn', 'BtnBack', 'BackHomeBtn', 'BtnClose', 'SettleConfirm');
-    for (const c of okBtns) {
-      const node = c.node || c;
-      if (node && node.activeInHierarchy !== false) {
-        try {
-          await sleep(randInt(300, 700));
-          if (typeof c.onClick === 'function') { c.onClick(); return true; }
-          if (node.emit) { node.emit('click'); return true; }
-        } catch (_) {}
-      }
-    }
-    if (gm && typeof gm.exitBattle === 'function') {
-      try { gm.exitBattle(); return true; } catch (_) {}
-    }
-    return false;
-  }
+  async function handleFightStop() { const gw = getGameWindow(); if (!gw || !gw.cc || !gw.cc.find) return false; const fsNode = safe(() => gw.cc.find('Canvas/popupParent/fightStop')); if (!fsNode || !fsNode.active || fsNode.activeInHierarchy === false) return false; const comps = fsNode._components || []; const comp = comps.find((c) => c && typeof c.collectBtnEvent === 'function' && !c.isActionLocked); if (comp) { comp.collectBtnEvent(); return true; } return false; }
+   
 
   // ==================== 3. 自动换英雄与自动开箱 ====================
   const HERO_BY_ASSET = {
@@ -628,34 +571,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
   async function trySelectCard() {
     if (Date.now() - (state._lastTouchAt || 0) < 3000) return false;
     if (!flagOn('autoSkill', true)) return false;
-    const gw = getGameWindow();
-    const gm = safe(() => gameManager());
-    const skillPanel = findAll(gw, 'SkillSelectPanel', 'CardSelectPanel', 'LevelUpPanel')[0];
-    const cards = safe(() => (gm && gm.pendingCards) || (skillPanel && skillPanel.cards));
-    if (!Array.isArray(cards) || !cards.length) return false;
-
-    const fp = popupFingerprint(cards);
-    if (fp && fp === _lastPopupFp && nowMs() - _lastPopupAt < 1500) return false;
-    _lastPopupFp = fp;
-    _lastPopupAt = nowMs();
-
-    const idx = pickCardIdx(cards);
-    if (idx < 0) return false;
-
-    await sleep(350 + Math.floor(Math.random() * 600));
-    if (gm && typeof gm.selectCard === 'function') {
-      try {
-        gm.selectCard(idx, pickTargetIdx(cards[idx] && cards[idx].targets));
-        return true;
-      } catch (_) {}
-    }
-    if (skillPanel && typeof skillPanel.onSelect === 'function') {
-      try {
-        skillPanel.onSelect(idx);
-        return true;
-      } catch (_) {}
-    }
-    return false;
+   const gw = getGameWindow(); if (!gw) return false; const fs = safe(() => getFightS(gw)); const node = safe(() => getPopupNode(gw)); if (!node || !node.active || node.activeInHierarchy === false) return false; const popupComp = safe(() => getPopupComp(node)); if (!popupComp) return false; const opts = Array.isArray(popupComp.cardItems) ? popupComp.cardItems : []; if (!opts.length) return false; const fp = popupFingerprint(opts); if (fp && fp === _lastPopupFp && nowMs() - _lastPopupAt < 1500) return false; _lastPopupFp = fp; _lastPopupAt = nowMs(); const idx = pickCardIdx(opts); if (idx < 0 || !popupComp.cardItems[idx]) return false; await sleep(350 + Math.floor(Math.random() * 600)); if ('isSelectionLocked' in popupComp) popupComp.isSelectionLocked = false; if (fs && 'isSelectionLocked' in fs) fs.isSelectionLocked = false; if (typeof popupComp.selectCard === 'function') { popupComp.selectCard(popupComp.cardItems[idx]); return true; } return false;
   }
 
   // ==================== 5. 完整手机端适配 setupUI() ====================
@@ -1029,9 +945,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
   }
 
   function chestDropList() {
-    const gw = getGameWindow();
-    const all = findAll(gw, 'DropItem', 'ChestItem', 'BoxItem', 'TreasureBox');
-    return all.filter((c) => isChestComp(c));
+   const gw = getGameWindow(); const dropMgr = gw && typeof gw.G === 'function' ? safe(() => gw.G('dropProp')) : null; const list = dropMgr && typeof dropMgr.getDropProps === 'function' ? safe(() => dropMgr.getDropProps()) : null; const raw = Array.isArray(list) ? list : findAll(gw, 'DropItem', 'ChestItem', 'BoxItem', 'TreasureBox'); return raw.filter((comp) => { if (!comp) return false; const node = comp.node || comp; const name = String((node && node.name) || ''); return comp.type === 'box' || /drop(Equip)?Box$/i.test(name) || isChestComp(comp); });
   }
 
   async function autoPickChests() {
@@ -1040,24 +954,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
     const gm = safe(() => gameManager());
     const player = safe(() => gm && (gm.player || gm.hero));
     const pNode = player && (player.node || player);
-    if (!pNode) return false;
-    const radius = Number(state.cfg.chestRadius ?? 9999);
-    const list = chestDropList();
-    let picked = false;
-    for (const c of list) {
-      const node = c.node || c;
-      if (!node || node.activeInHierarchy === false) continue;
-      const dx = (node.x || 0) - (pNode.x || 0);
-      const dy = (node.y || 0) - (pNode.y || 0);
-      if (Math.hypot(dx, dy) <= radius) {
-        try {
-          node.x = pNode.x;
-          node.y = pNode.y;
-          if (typeof c.onPick === 'function') c.onPick(player);
-          picked = true;
-        } catch (_) {}
-      }
-    }
+   const targetNode = (player && (player.bodyNode || player.node)) || pNode; if (!targetNode) return false; const pPos = safe(() => (typeof targetNode.getWorldPosition === 'function' ? targetNode.getWorldPosition() : targetNode.worldPosition)) || { x: targetNode.x || 0, y: targetNode.y || 0, z: targetNode.z || 0 }; const radius = Number(state.cfg.chestRadius ?? 9999); const list = chestDropList(); let picked = false; for (const c of list) { const node = c.node || c; if (!node || node.active === false || node.activeInHierarchy === false) continue; const nPos = safe(() => (typeof node.getWorldPosition === 'function' ? node.getWorldPosition() : node.worldPosition)) || { x: node.x || 0, y: node.y || 0, z: node.z || 0 }; const dx = (nPos.x || 0) - (pPos.x || 0); const dy = (nPos.y || 0) - (pPos.y || 0); if (Math.hypot(dx, dy) <= radius) { try { if (typeof node.setWorldPosition === 'function') node.setWorldPosition(pPos.x, pPos.y, pPos.z || 0); else { node.x = targetNode.x; node.y = targetNode.y; } if (typeof c.onPick === 'function') c.onPick(player); picked = true; } catch (_) {} } }
     return picked;
   }
 
@@ -1065,7 +962,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
   let _wasInBattle = false;
 
   async function mainLoop() {
-    if (MY_GEN !== window.__mkGen) return;
+    if (MY_GEN !== window.__mkGen) return; state.running = flagOn('enabled'); if (!state.running) { const gw0 = getGameWindow(); updateMoveTimer(gw0); updateStatsTimer(gw0); if (gw0) safe(() => mReleaseJoystick(getFightView(gw0))); }
     const baseMs = clamp(Number(CONFIG.LOOP_MS || 450), 150, 3000);
     try {
         if (flagOn('enabled')) {
@@ -1076,7 +973,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
           await autoPickChests();
             const gw = getGameWindow();    if (flagOn('autoMove')) updateMoveTimer(gw); if (flagOn('boostEnabled') || flagOn('lockHP') || flagOn('autoHeal')) { updateStatsTimer(gw); applyStats(gw); }
           await handlePauseOrDeath();
-        } else {
+        } else { const gw1 = getGameWindow(); if (gw1) safe(() => mReleaseJoystick(getFightView(gw1)));
           const stopped = await handleFightStop();
           if (_wasInBattle || stopped) {
             _wasInBattle = false;
