@@ -226,7 +226,7 @@
     autoBox: true,
     autoHeal: true,
     boostEnabled: true,
-    lockHP: true,
+    lockHP: true, autoRevive: false, paceEnabled: false, sleepEnabled: false, autoSwitchHero: false, autoOpenBox: true,
     atkScale: CONFIG.ATK_SCALE_DEFAULT,
     hpScale: CONFIG.HP_SCALE_DEFAULT,
     chestRadius: CONFIG.CHEST_PICKUP_RADIUS_DEFAULT,
@@ -294,7 +294,7 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
     return merged;
   };
 
-  const flagOn = (key, def = true) => Boolean(state.cfg && (state.cfg[key] !== undefined ? state.cfg[key] !== false : def));
+  const flagOn = (key, def = true) => typeof key === 'boolean' ? key : (state.cfg && state.cfg[key] !== undefined ? !!state.cfg[key] : def);
 
   // === state 对象 ===
   const state = {
