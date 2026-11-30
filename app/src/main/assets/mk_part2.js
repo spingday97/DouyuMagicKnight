@@ -954,7 +954,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
   }
   renderAdvSkills([]);
 
-  [''d3-lockhp', d3-focuskeep', 'd3-advon', 'd3-firedrop', 'd3-magdrop', 'd3-hpdrop', 'd3-firedmg', 'd3-healpct', 'd3-maxboss', 'd3-maxrange', 'd3-maxnear', 'd3-maxprop'].forEach((id) => {
+  ['d3-lockhp', 'd3-focuskeep', 'd3-advon', 'd3-firedrop', 'd3-magdrop', 'd3-hpdrop', 'd3-firedmg', 'd3-healpct', 'd3-maxboss', 'd3-maxrange', 'd3-maxnear', 'd3-maxprop'].forEach((id) => {
     const el = panel.querySelector('#' + id);
     if (el) el.addEventListener('change', persistNow);
   });
