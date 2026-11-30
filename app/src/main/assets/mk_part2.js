@@ -1,5 +1,6 @@
   // ==================== 1. 节奏控制 ====================
-  const PACE_STORE_KEY = '__mk_pace_v752__';
+  const clamp = (v, lo, hi) => clampNum(v, lo, hi, lo);
+const PACE_STORE_KEY = '__mk_pace_v752__';
   const paceMem = {
     sessionBattles: 0,
     sessionLimit: 0,
