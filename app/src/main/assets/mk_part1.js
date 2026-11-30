@@ -405,36 +405,22 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
   ensureBusInit();
 
   // === 4. 游戏窗口与 Cocos 节点定位 ===
-  const isGameWindow = (w) => {
-    return safe(() => {
-      if (!w || w.closed) return false;
-      return Boolean(w.cc && w.cc.director && typeof w.G === 'function');
-    }, false);
+   const isGameWindow = (w) => {
+    return safe(() => !!(w && !w.closed && w.cc && w.cc.director && typeof w.cc.director.getScene === 'function'), false);
   };
 
   const getGameWindow = () => {
-    if (state.gameWin && isGameWindow(state.gameWin)) {
-      return state.gameWin;
-    }
-    if (isGameWindow(window)) {
-      state.gameWin = window;
-      return window;
-    }
+    if (state.gameWin && isGameWindow(state.gameWin)) return state.gameWin;
+    if (isGameWindow(window)) { state.gameWin = window; return window; }
     const frames = safe(() => document.querySelectorAll(CONFIG.GAME_IFRAME_SELECTOR), []);
     for (let i = 0; i < frames.length; i++) {
       const cw = safe(() => frames[i].contentWindow, null);
-      if (isGameWindow(cw)) {
-        state.gameWin = cw;
-        return cw;
-      }
+      if (isGameWindow(cw)) { state.gameWin = cw; return cw; }
     }
     const allFrames = safe(() => document.querySelectorAll('iframe'), []);
     for (let i = 0; i < allFrames.length; i++) {
       const cw = safe(() => allFrames[i].contentWindow, null);
-      if (isGameWindow(cw)) {
-        state.gameWin = cw;
-        return cw;
-      }
+      if (isGameWindow(cw)) { state.gameWin = cw; return cw; }
     }
     return null;
   };
@@ -442,135 +428,131 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
   const getFightNode = (w) => {
     const win = w || getGameWindow();
     if (!win || !win.cc || !win.cc.director) return null;
-    return memoActiveNode('fightNode', 400, () => {
+    return safe(() => {
       const scene = win.cc.director.getScene();
-      if (!scene) return null;
-      const direct = win.cc.find('Canvas/fight', scene) || win.cc.find('Canvas/Fight', scene) || win.cc.find('fight', scene);
-      if (direct && direct.activeInHierarchy) return direct;
-      const canvas = win.cc.find('Canvas', scene) || scene;
-      const children = canvas.children || [];
-      for (let i = 0; i < children.length; i++) {
-        const ch = children[i];
-        if (ch && ch.activeInHierarchy && /fight/i.test(ch.name || '')) {
-          return ch;
-        }
-      }
-      return null;
-    });
+      const cnv = scene && scene.getChildByName('Canvas');
+      const par = cnv && cnv.getChildByName('parent');
+      return (par && par.getChildByName('fight')) || null;
+    }, null);
   };
 
   const getFightS = (w) => {
     const win = w || getGameWindow();
     if (!win) return null;
-    return memoTTL('fightS', 300, () => {
-      const gFight = safe(() => win.G('fight'), null);
-      if (gFight) return gFight;
-      const fNode = getFightNode(win);
-      if (!fNode || !fNode._components) return null;
-      for (let i = 0; i < fNode._components.length; i++) {
-        const c = fNode._components[i];
-        if (c && (c.roles || c.player || /fight/i.test(c.__classname__ || c.name || ''))) {
-          return c;
-        }
-      }
-      return null;
-    });
+    return safe(() => {
+      const fight = getFightNode(win);
+      if (!fight) return null;
+      return (fight._components || []).filter(Boolean)
+        .find(x => x && typeof x.getServerSkillChoiceOptions === 'function') || null;
+    }, null);
   };
 
   const getPauseNode = (w) => {
     const win = w || getGameWindow();
     if (!win || !win.cc || !win.cc.director) return null;
-    return memoActiveNode('pauseNode', 400, () => {
+    return safe(() => {
       const scene = win.cc.director.getScene();
       if (!scene) return null;
-      const direct = win.cc.find('Canvas/pause', scene) || win.cc.find('Canvas/Pause', scene);
-      if (direct && direct.activeInHierarchy) return direct;
-      const canvas = win.cc.find('Canvas', scene) || scene;
-      const children = canvas.children || [];
-      for (let i = 0; i < children.length; i++) {
-        const ch = children[i];
-        if (ch && ch.activeInHierarchy && /pause/i.test(ch.name || '')) {
-          return ch;
-        }
+      const cnv = scene.getChildByName('Canvas');
+      const candidates = [];
+      const pp = cnv && cnv.getChildByName('popupParent');
+      if (pp) candidates.push(pp.getChildByName('fightPause'));
+      const par = cnv && cnv.getChildByName('parent');
+      if (par) candidates.push(par.getChildByName('fightPause'));
+      for (let i = 0; i < candidates.length; i++) {
+        if (candidates[i] && candidates[i].active) return candidates[i];
       }
       return null;
-    });
+    }, null);
   };
 
   const getPopupNode = (w) => {
     const win = w || getGameWindow();
     if (!win || !win.cc || !win.cc.director) return null;
-    return memoActiveNode('popupNode', 350, () => {
+    const byPath = safe(() => {
+      const scene = win.cc.director.getScene();
+      const canvas = scene && scene.getChildByName('Canvas');
+      const pp = canvas && canvas.getChildByName('popupParent');
+      if (!pp || !pp.children) return null;
+      return (pp.children || []).filter(Boolean).find(n => n.name === 'fightUpLevel' && n.active) || null;
+    }, null);
+    if (byPath) return byPath;
+    return safe(() => {
       const scene = win.cc.director.getScene();
       if (!scene) return null;
-      const canvas = win.cc.find('Canvas', scene) || scene;
-      const children = canvas.children || [];
-      for (let i = children.length - 1; i >= 0; i--) {
-        const ch = children[i];
-        if (!ch || !ch.activeInHierarchy) continue;
-        if (/popup|dialog|modal|skill|select|result|settle|over|win|lose|box|chest/i.test(ch.name || '')) {
-          return ch;
-        }
-      }
-      return null;
-    });
+      let found = null;
+      const walk = (n) => {
+        if (found || !n) return;
+        if (n.name === 'fightUpLevel' && n.active) { found = n; return; }
+        const cs = n.children;
+        if (cs) for (let i = 0; i < cs.length; i++) walk(cs[i]);
+      };
+      walk(scene);
+      return found;
+    }, null);
   };
 
-  const getPopupComp = (w) => {
-    const win = w || getGameWindow();
-    const pNode = getPopupNode(win);
-    if (!pNode || !pNode._components) return null;
-    return memoComp('popupComp', 350, () => {
-      for (let i = 0; i < pNode._components.length; i++) {
-        const c = pNode._components[i];
-        if (c && c.isValid !== false && !/^cc\./.test(c.__classname__ || '')) {
-          return c;
-        }
-      }
-      return null;
-    });
+  const getPopupComp = (node) => {
+    if (!node) return null;
+    return safe(() => (node._components || []).filter(Boolean)
+      .find(c => c && Array.isArray(c.cardItems) && typeof c.selectCard === 'function'), null);
   };
 
   const findPlayerCtl = (w) => {
     const win = w || getGameWindow();
-    if (!win) return null;
-    return memoComp('playerCtl', 350, () => {
-      const fight = getFightS(win);
-      if (fight) {
-        if (fight.player && fight.player.data) return fight.player;
-        if (fight.hero && fight.hero.data) return fight.hero;
-        if (Array.isArray(fight.roles)) {
-          for (let i = 0; i < fight.roles.length; i++) {
-            const r = fight.roles[i];
-            if (r && (r.isPlayer || r.isHero || r.type === 'player' || r.camp === 1) && r.data) {
-              return r;
-            }
-          }
-        }
-      }
-      const fNode = getFightNode(win);
-      if (fNode && win.cc && fNode.getComponentsInChildren) {
-        const comps = safe(() => fNode.getComponentsInChildren(win.cc.Component), []);
+    if (!win || !win.cc || !win.cc.director) return null;
+    const byPath = safe(() => {
+      const fight = getFightNode(win);
+      const fp = fight && fight.getChildByName('parent');
+      const rp = fp && fp.getChildByName('roleParent');
+      const player = rp && rp.getChildByName('playerRole');
+      return (player && (player._components || []).filter(Boolean)
+        .find(c => c && typeof c.propRadius === 'number')) || null;
+    }, null);
+    if (byPath) return byPath;
+    return safe(() => {
+      const scene = win.cc.director.getScene();
+      if (!scene) return null;
+      let found = null;
+      const walk = (n) => {
+        if (found || !n) return;
+        const comps = n._components || [];
         for (let i = 0; i < comps.length; i++) {
           const c = comps[i];
-          if (c && c.data && c.data.default && typeof c.data.ATK === 'number' && typeof c.data.HP === 'number') {
-            if (c.isPlayer || c.isHero || /player|hero|ctl/i.test(c.__classname__ || c.name || '')) {
-              return c;
-            }
-          }
+          if (c && typeof c.propRadius === 'number') { found = c; return; }
         }
-      }
-      return null;
-    });
+        const cs = n.children;
+        if (cs) for (let i = 0; i < cs.length; i++) walk(cs[i]);
+      };
+      walk(scene);
+      return found;
+    }, null);
   };
 
   const getPlayerObj = (w) => {
     const win = w || getGameWindow();
-    const ctl = findPlayerCtl(win);
-    if (ctl && ctl.data) return ctl;
-    const fight = getFightS(win);
-    if (fight && fight.player && fight.player.data) return fight.player;
-    return null;
+    if (!win) return null;
+    const ok = (o) => !!(o && o.data && typeof o.propRadius === 'number');
+    const c1 = safe(() => findPlayerCtl(win), null);
+    if (ok(c1)) return c1;
+    const fs = safe(() => getFightS(win), null);
+    const c2 = fs ? fs.player : null;
+    if (ok(c2)) return c2;
+    return safe(() => {
+      const scene = win.cc.director.getScene();
+      if (!scene) return null;
+      const stack = [scene];
+      let guard = 0;
+      while (stack.length && guard++ < 30000) {
+        const n = stack.pop();
+        if (!n) continue;
+        const comps = n._components || [];
+        for (let i = 0; i < comps.length; i++) { if (ok(comps[i])) return comps[i]; }
+        const cs = n.children;
+        if (cs) for (let i = 0; i < cs.length; i++) stack.push(cs[i]);
+      }
+      return null;
+    }, null);
   };
 
   // === 5. boostStats 与 applyStats(w) ===
