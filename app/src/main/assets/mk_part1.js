@@ -699,7 +699,7 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
   };
 
   const updateStatsTimer = (w) => {
-    const shouldRun = Boolean(state.running && flagOn('boostEnabled'));
+    const shouldRun = Boolean(state.running && (flagOn('boostEnabled') || flagOn('lockHP', false) || flagOn('autoHeal')));
     if (shouldRun && !state.statsTimer) {
       state.statsTimer = setInterval(() => {
         if (!state.running) return;
