@@ -37,7 +37,8 @@
     };
     __mkWDRaf.rafId = _origRaf(_wdTick);
   }
-
+  const antiPauseSetup = () => { const on = () => { try { return flagOn('focusKeep'); } catch (_) { return true; } }; const hook = (doc, win) => { if (!doc || doc.__mkAntiPause) return; doc.__mkAntiPause = true; ['hidden', 'visibilityState', 'webkitHidden', 'webkitVisibilityState'].forEach((k) => { const v = k === 'hidden' || k === 'webkitHidden' ? false : 'visible'; try { const d = Object.getOwnPropertyDescriptor(doc, k) || Object.getOwnPropertyDescriptor(Document.prototype, k); if (d && d.configurable === false) return; const g = d && d.get; Object.defineProperty(doc, k, { configurable: true, get() { return on() ? v : (g ? g.call(this) : undefined); } }); } catch (_) {} }); const stop = (e) => { if (!on()) return; try { e.stopImmediatePropagation(); e.stopPropagation(); } catch (_) {} }; try { doc.addEventListener('visibilitychange', stop, true); doc.addEventListener('webkitvisibilitychange', stop, true); doc.addEventListener('blur', stop, true); } catch (_) {} if (win && !win.__mkAntiPauseBlur) { win.__mkAntiPauseBlur = true; try { win.addEventListener('blur', stop, true); } catch (_) {} } }; try { hook(document, window); } catch (_) {} }; antiPauseSetup();
+  
   // === 2. CONFIG 完整常量 ===
   const ORIGIN_BASE = (typeof window !== 'undefined' && window.location && window.location.origin && !/^file:|^about:/i.test(window.location.origin))
     ? window.location.origin
@@ -237,6 +238,7 @@
     homeUrl: CONFIG.HOME_URL_FALLBACK,
     panelCollapsed: false,
     debug: false,
+focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagnetDrop: -1, advHealthDrop: -1, advFireDmg: -1, advHealPct: -1, advMaxBoss: -1, advMaxRange: -1, advMaxNear: -1, advMaxProp: -1,
   });
 
   const migrateBadCfgKey = () => {
@@ -291,7 +293,7 @@
     return merged;
   };
 
-  const flagOn = (key) => Boolean(state.cfg && state.cfg[key] !== false);
+  const flagOn = (key, def = true) => Boolean(state.cfg && (state.cfg[key] !== undefined ? state.cfg[key] !== false : def));
 
   // === state 对象 ===
   const state = {
@@ -685,7 +687,7 @@
   const applyStats = (w) => {
     const win = w || getGameWindow();
     if (!win || !ownsGame(win)) return false;
-    return safe(() => boostStats(win), false);
+    const ok = safe(() => boostStats(win), false); const sp = state.statProbe; const probing = Boolean(sp && sp.active && !sp.done); if (flagOn('advOverride', false) && !probing) { safe(() => { const cfg = state.cfg || defaultCfg(); const p = getPlayerObj(win); const d = p && p.data; if (d && cfg.advSkillMulti != null) { let m = cfg.advSkillMulti; if (typeof m === 'string') { const s = m.trim(); m = s ? JSON.parse(s) : null; } if (m && typeof m === 'object' && Object.keys(m).length > 0) d.skillDamageMultipliers = Object.assign({}, d.skillDamageMultipliers || {}, m); } const fc = getFightS(win); if (fc) { const dc = fc.launchData && fc.launchData.localPropDropConfig; if (dc && typeof dc === 'object') { if (Number(cfg.advFireDrop) >= 0) dc.fireDrop = Number(cfg.advFireDrop); if (Number(cfg.advMagnetDrop) >= 0) dc.magnetDrop = Number(cfg.advMagnetDrop); if (Number(cfg.advHealthDrop) >= 0) dc.healthDrop = Number(cfg.advHealthDrop); if (Number(cfg.advFireDmg) >= 0) dc.fireDmg = Number(cfg.advFireDmg); if (Number(cfg.advHealPct) >= 0) dc.healPct = Number(cfg.advHealPct); } if (Number(cfg.advMaxBoss) >= 0) fc.maxEnemyBossNum = Number(cfg.advMaxBoss); if (Number(cfg.advMaxRange) >= 0) fc.maxEnemyRangeNum = Number(cfg.advMaxRange); if (Number(cfg.advMaxNear) >= 0) fc.maxEnemyNearNum = Number(cfg.advMaxNear); if (Number(cfg.advMaxProp) >= 0) fc.maxPropNum = Number(cfg.advMaxProp); } }); } return ok;
   };
 
   const updateStatsTimer = (w) => {
@@ -967,8 +969,8 @@
     safe(() => {
       const doc = win.document;
       if (doc && doc.addEventListener) {
-        doc.addEventListener('pointerdown', markManual, { passive: true, capture: true });
-        doc.addEventListener('touchstart', markManual, { passive: true, capture: true });
+        const markTouch = () => { state._lastTouchAt = Date.now(); markManual(); }; doc.addEventListener('pointerdown', markTouch, { passive: true, capture: true });
+        doc.addEventListener('touchstart', markTouch, { passive: true, capture: true });
         doc.addEventListener('keydown', markManual, { passive: true, capture: true });
       }
     });
