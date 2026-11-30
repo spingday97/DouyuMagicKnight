@@ -226,6 +226,7 @@
     autoBox: true,
     autoHeal: true,
     boostEnabled: true,
+    lockHP: true,
     atkScale: CONFIG.ATK_SCALE_DEFAULT,
     hpScale: CONFIG.HP_SCALE_DEFAULT,
     chestRadius: CONFIG.CHEST_PICKUP_RADIUS_DEFAULT,
@@ -661,6 +662,13 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
         p[CONFIG.PICKUP_NAME] = chestRadius;
       } else if (typeof p[CONFIG.PICKUP_NAME] === 'number' && p[CONFIG.PICKUP_NAME] < CONFIG.PICKUP_BOOST_RADIUS) {
         p[CONFIG.PICKUP_NAME] = CONFIG.PICKUP_BOOST_RADIUS;
+      }
+    }
+    if (flagOn('lockHP', false)) {
+      const maxHP = (d.default && Number(d.default.HP)) || Number(d.HP) || 0;
+      if (maxHP > 0 && Number(d.HP) !== maxHP) {
+        d.HP = maxHP;
+        boostStats.heals++;
       }
     }
 
