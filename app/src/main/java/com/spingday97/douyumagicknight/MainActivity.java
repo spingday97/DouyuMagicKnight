@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private static final String BASE_DOMAIN = "https://www.douyu.com/";
 
     private WebView webView;
+    private FrameLayout root;
     private SharedPreferences prefs;
     private String currentRid;
     private boolean keepScreenOn;
@@ -63,13 +64,14 @@ public class MainActivity extends Activity {
         floatingEnabled = prefs.getBoolean(KEY_FLOATING, false);
         applyKeepScreenOn();
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
         ));
 
         webView = new WebView(this);
+        WebViewHolder.webView = webView;
         webView.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -279,6 +281,7 @@ public class MainActivity extends Activity {
         if (floatingEnabled) {
             stopService(serviceIntent);
             floatingEnabled = false;
+            attachWebViewToRoot();
             Toast.makeText(this, "已关闭系统悬浮窗", Toast.LENGTH_SHORT).show();
         } else {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -296,6 +299,22 @@ public class MainActivity extends Activity {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
+
+    private void attachWebViewToRoot() {
+        if (!WebViewHolder.isFloating && WebViewHolder.webView != null && WebViewHolder.webView.getParent() != root) {
+            WebViewHolder.detachFromParent();
+            root.addView(WebViewHolder.webView, 0, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+            ));
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        attachWebViewToRoot();
+    }
     @Override
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) {
