@@ -633,6 +633,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
   let _lastPopupFp = '';
   let _lastPopupAt = 0;
   async function trySelectCard() {
+    if (Date.now() - (state._lastTouchAt || 0) < 3000) return false;
     if (!flagOn(state.cfg.autoSkill, true)) return false;
     const gw = getGameWindow();
     const gm = safe(() => gameManager());
@@ -688,7 +689,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
       .d3-sec{border:1px solid rgba(255,255,255,.1);border-radius:6px;margin-bottom:6px;overflow:hidden;}
       .d3-sec-hd{padding:5px 8px;background:rgba(255,255,255,.05);cursor:pointer;font-weight:600;display:flex;justify-content:space-between;}
       .d3-sec-bd{padding:6px 8px;display:grid;gap:5px;}
-      .d3-sec.closed .d3-sec-bd{display:none;}
+      .d3-sec.closed .d3-sec-bd,.d3-sec.fold .d3-sec-bd{display:none;}
       .d3-row{display:flex;align-items:center;justify-content:space-between;gap:6px;}
       .d3-row input[type=text],.d3-row input[type=number],.d3-row textarea{background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:4px;padding:3px 5px;font-size:12px;width:54%;}
       #d3-st{padding:6px 10px;background:rgba(0,0,0,.35);border-top:1px solid rgba(255,255,255,.1);font-size:11px;color:#8b949e;white-space:pre-line;}
@@ -787,6 +788,24 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
             ${mkInput('f-boxMinCount', '最低开箱数量', c.boxMinCount ?? 1, 'number')}
           </div>
         </div>
+        <div class="d3-sec closed fold" data-sec="adv">
+          <div class="d3-sec-hd"><span>9. 高级倍率 / 掉落（默认关）</span><span>▾</span></div>
+          <div class="d3-sec-bd">
+            ${mkCheck('d3-focuskeep', '防后台暂停', flagOn(c.focusKeep, true))}
+            ${mkCheck('d3-advon', '启用高级参数覆盖', flagOn(c.advOverride, false))}
+            ${mkInput('d3-firedrop', '火球掉落 (-1不改)', c.advFireDrop ?? -1, 'number')}
+            ${mkInput('d3-magdrop', '磁铁掉落 (-1不改)', c.advMagnetDrop ?? -1, 'number')}
+            ${mkInput('d3-hpdrop', '回血掉落 (-1不改)', c.advHealthDrop ?? -1, 'number')}
+            ${mkInput('d3-firedmg', '火球伤害 (-1不改)', c.advFireDmg ?? -1, 'number')}
+            ${mkInput('d3-healpct', '回血比例 (-1不改)', c.advHealPct ?? -1, 'number')}
+            ${mkInput('d3-maxboss', 'Boss上限 (-1不改)', c.advMaxBoss ?? -1, 'number')}
+            ${mkInput('d3-maxrange', '远程上限 (-1不改)', c.advMaxRange ?? -1, 'number')}
+            ${mkInput('d3-maxnear', '近战上限 (-1不改)', c.advMaxNear ?? -1, 'number')}
+            ${mkInput('d3-maxprop', '道具上限 (-1不改)', c.advMaxProp ?? -1, 'number')}
+            <div id="d3-advskills" style="margin-top:4px;font-size:11px;color:#8b949e;"></div>
+            <button id="d3-advreset" type="button" style="margin-top:6px;width:100%;padding:4px 6px;font-size:11px;border-radius:5px;border:1px solid rgba(255,255,255,.18);background:#21262d;color:#e6edf3;cursor:pointer;">恢复原始属性</button>
+          </div>
+        </div>
       </div>
       <div id="d3-st">状态初始化中...</div>
       <div id="d3-ft">
@@ -800,7 +819,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
     document.body.appendChild(panel);
 
     panel.querySelectorAll('.d3-sec-hd').forEach((hd) => {
-      hd.addEventListener('click', () => hd.parentElement.classList.toggle('closed'));
+      hd.addEventListener('click', () => { const sec = hd.parentElement; if (sec.classList.contains('fold')) { sec.classList.remove('fold'); sec.classList.remove('closed'); } else { sec.classList.toggle('closed'); } });
     });
 
     const toggleBtn = panel.querySelector('#d3-toggle');
@@ -847,6 +866,18 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
         roomId: g('f-roomId').value.trim(),
         boxKeyword: g('f-boxKeyword').value.trim(),
         boxMinCount: Number(g('f-boxMinCount').value || 1),
+        focusKeep: g('d3-focuskeep').checked,
+        advOverride: g('d3-advon').checked,
+        advFireDrop: g('d3-firedrop').value === '' ? -1 : Number(g('d3-firedrop').value),
+        advMagnetDrop: g('d3-magdrop').value === '' ? -1 : Number(g('d3-magdrop').value),
+        advHealthDrop: g('d3-hpdrop').value === '' ? -1 : Number(g('d3-hpdrop').value),
+        advFireDmg: g('d3-firedmg').value === '' ? -1 : Number(g('d3-firedmg').value),
+        advHealPct: g('d3-healpct').value === '' ? -1 : Number(g('d3-healpct').value),
+        advMaxBoss: g('d3-maxboss').value === '' ? -1 : Number(g('d3-maxboss').value),
+        advMaxRange: g('d3-maxrange').value === '' ? -1 : Number(g('d3-maxrange').value),
+        advMaxNear: g('d3-maxnear').value === '' ? -1 : Number(g('d3-maxnear').value),
+        advMaxProp: g('d3-maxprop').value === '' ? -1 : Number(g('d3-maxprop').value),
+        advSkillMulti: Object.assign({}, (state.cfg && state.cfg.advSkillMulti) || {}),
       };
       state.cfg = next;
       saveCfg(next);
@@ -864,14 +895,81 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
       const hp = heroProbe();
       const blk = paceBlockInfo();
       const rounds = Number(lsBusField('totalRounds') || 0);
-      stEl.textContent =
-        `英雄: ${hp.label} [${hp.skillCn}] (${hp.done}/${hp.target}局)\n` +
-        `累计局数: ${rounds} | 战斗: ${inBattle() ? '进行中' : '空闲'}\n` +
-        `节奏: ${blk.blocked ? blk.reason : '正常挂机'}` +
-        (BOX_MOD.lastMsg ? `\n开箱: ${BOX_MOD.lastMsg}` : '');
+      const fighting = inBattle();
+    let battleLine = '';
+    let buildLine = '';
+    if (fighting) {
+      const fs = safe(() => getFightS(getGameWindow()));
+      const ld = fs && fs.ld;
+      const fc = fs && fs.fc;
+      if (ld || fc) {
+        const stage = ld && ld.stage != null ? ld.stage : '-';
+        const sec = (fc && fc.secondLabel && fc.secondLabel.string) || '-';
+        const kill = (fc && fc.killCountLabel && fc.killCountLabel.string) || '-';
+        const gold = (fc && fc.goldCountLabel && fc.goldCountLabel.string) || '-';
+        const lv = (fc && fc.levelLabel && fc.levelLabel.string) || '-';
+        battleLine = `\n战况: 关卡${stage} | 时长${sec} | 击杀${kill} | 金币${gold} | 等级${lv}`;
+        const fmt = (arr) => (Array.isArray(arr) ? arr.map((s) => `${s.skillName || s.name || '?'} Lv.${s.level != null ? s.level : (s.lv != null ? s.lv : '?')}`) : []);
+        const act = fmt(fc && fc.serverActiveSkills);
+        const pas = fmt(fc && fc.serverPassiveSkills);
+        const parts = [];
+        if (act.length) parts.push('主:' + act.join(', '));
+        if (pas.length) parts.push('被:' + pas.join(', '));
+        if (parts.length) buildLine = `\n构筑: ${parts.join(' | ')}`;
+        if (typeof renderAdvSkills === 'function') renderAdvSkills(fc && fc.serverActiveSkills);
+      }
+    }
+    stEl.textContent =
+      `英雄: ${hp.label} [${hp.skillCn}] (${hp.done}/${hp.target}局)\n` +
+      `累计局数: ${rounds} | 战斗: ${fighting ? '进行中' : '空闲'}\n` +
+      `节奏: ${blk.blocked ? blk.reason : '正常挂机'}` +
+      battleLine +
+      buildLine +
+      (BOX_MOD.lastMsg ? `\n开箱: ${BOX_MOD.lastMsg}` : '');
     }
 
-    panel.querySelector('#b-save').addEventListener('click', persistNow);
+    let _advSkillSig = '';
+  function renderAdvSkills(skills) {
+    const box = panel.querySelector('#d3-advskills');
+    if (!box) return;
+    const list = Array.isArray(skills) ? skills.map((s) => s.skillName || s.name).filter(Boolean) : [];
+    const sig = list.join('|') + '::' + JSON.stringify((state.cfg && state.cfg.advSkillMulti) || {});
+    if (sig === _advSkillSig && box.childElementCount) return;
+    _advSkillSig = sig;
+    if (!list.length) { box.textContent = '战斗中自动识别主动技能倍率'; return; }
+    const multiMap = (state.cfg && state.cfg.advSkillMulti) || {};
+    box.innerHTML = list.map((name) => `<label class="d3-row"><span>${name}倍率</span><input type="number" step="0.1" data-advskill="${name.replace(/"/g, '&quot;')}" value="${multiMap[name] != null ? multiMap[name] : 1}"></label>`).join('');
+    box.querySelectorAll('input[data-advskill]').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const k = inp.getAttribute('data-advskill');
+        const v = Number(inp.value);
+        if (!state.cfg.advSkillMulti) state.cfg.advSkillMulti = {};
+        if (!isFinite(v) || v <= 0 || v === 1) delete state.cfg.advSkillMulti[k];
+        else state.cfg.advSkillMulti[k] = v;
+        persistNow();
+      });
+    });
+  }
+  renderAdvSkills([]);
+
+  ['d3-focuskeep', 'd3-advon', 'd3-firedrop', 'd3-magdrop', 'd3-hpdrop', 'd3-firedmg', 'd3-healpct', 'd3-maxboss', 'd3-maxrange', 'd3-maxnear', 'd3-maxprop'].forEach((id) => {
+    const el = panel.querySelector('#' + id);
+    if (el) el.addEventListener('change', persistNow);
+  });
+  const advResetBtn = panel.querySelector('#d3-advreset');
+  if (advResetBtn) {
+    advResetBtn.addEventListener('click', () => {
+      state.cfg.advSkillMulti = {};
+      state.cfg.advOverride = false;
+      const advOnEl = panel.querySelector('#d3-advon');
+      if (advOnEl) advOnEl.checked = false;
+      _advSkillSig = '';
+      renderAdvSkills([]);
+      persistNow();
+    });
+  }
+
+  panel.querySelector('#b-save').addEventListener('click', persistNow);
     panel.querySelector('#b-refresh').addEventListener('click', refreshSt);
     panel.querySelector('#b-hero').addEventListener('click', async () => {
       await switchToNextHero();
