@@ -44,7 +44,9 @@ jobs:
               -keypass "${KEY_PASSWORD:-douyumk123}" \
               -dname "CN=DouyuMagicKnight, OU=Dev, O=spingday97, L=Unknown, ST=Unknown, C=CN"
           fi
-
+      - name: Verify JS Assets
+        run: node -e "const fs=require('fs'); const code=fs.readFileSync('app/src/main/assets/mk_part1.js','utf8')+'\n'+fs.readFileSync('app/src/main/assets/mk_part2.js','utf8'); new Function(code); const bad=['moveAI','statBoost'].filter(s=>code.includes(s)); if(bad.length){console.error('Dead calls found:',bad);process.exit(1);} console.log('JS assets verified OK');"
+        
       - name: Build Release APK
         run: gradle assembleRelease --no-daemon
 
