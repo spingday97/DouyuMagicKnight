@@ -1,5 +1,5 @@
   // ==================== 1. 节奏控制 ====================
-  const clamp = (v, lo, hi) => clampNum(v, lo, hi, lo);
+  const clamp = (v, lo, hi) => clampNum(v, lo, hi, lo); const nowMs = () => Date.now();
 const PACE_STORE_KEY = '__mk_pace_v752__';
   const paceMem = {
     sessionBattles: 0,
@@ -759,6 +759,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
           <div class="d3-sec-hd"><span>5. 增强设置</span><span>▾</span></div>
           <div class="d3-sec-bd">
             ${mkCheck('f-boostEnabled', '属性增强', flagOn(c.boostEnabled, false))}
+                    ${mkCheck('d3-lockhp', '锁血（锁定满血）', flagOn(c.lockHP, true))}
             ${mkInput('f-atkScale', '攻击倍率', c.atkScale ?? 1, 'number')}
             ${mkInput('f-hpScale', '生命倍率', c.hpScale ?? 1, 'number')}
           </div>
@@ -854,6 +855,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
         autoHeal: g('f-autoHeal').checked,
         healThreshold: Number(g('f-healThreshold').value || 0.5),
         boostEnabled: g('f-boostEnabled').checked,
+      lockHP: g('d3-lockhp').checked,
         atkScale: Number(g('f-atkScale').value || 1),
         hpScale: Number(g('f-hpScale').value || 1),
         autoBox: g('f-autoBox').checked,
@@ -952,7 +954,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
   }
   renderAdvSkills([]);
 
-  ['d3-focuskeep', 'd3-advon', 'd3-firedrop', 'd3-magdrop', 'd3-hpdrop', 'd3-firedmg', 'd3-healpct', 'd3-maxboss', 'd3-maxrange', 'd3-maxnear', 'd3-maxprop'].forEach((id) => {
+  [''d3-lockhp', d3-focuskeep', 'd3-advon', 'd3-firedrop', 'd3-magdrop', 'd3-hpdrop', 'd3-firedmg', 'd3-healpct', 'd3-maxboss', 'd3-maxrange', 'd3-maxnear', 'd3-maxprop'].forEach((id) => {
     const el = panel.querySelector('#' + id);
     if (el) el.addEventListener('change', persistNow);
   });
