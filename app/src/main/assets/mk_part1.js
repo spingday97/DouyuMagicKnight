@@ -779,22 +779,25 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
 
   const mBossSafetyRadius = (enemy, avoidRadius) => {
     const base = clampNum(avoidRadius, 60, 2000, CONFIG.MOVE_ENEMY_AVOID_RADIUS);
-    return Math.max(CONFIG.MOVE_BOSS_SAFETY_RADIUS, base * 1.45, (enemy && enemy.radius ? enemy.radius * 3 : 0));
+    const isFinal = Boolean(enemy && (enemy.isFinalBoss || enemy.finalBoss || (enemy.data && (enemy.data.isFinalBoss || enemy.data.finalBoss)) || /final/i.test(String((enemy && enemy.name) || ''))));
+    const minBossR = isFinal ? 290 : 240;
+    return Math.max(minBossR, CONFIG.MOVE_BOSS_SAFETY_RADIUS || 0, base * 1.45, (enemy && enemy.radius ? enemy.radius * 3 : 0));
   };
 
   const mBossDashPenalty = (nx, ny, enemies, avoidRadius) => {
     let penalty = 0;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
-      if (!e.isBoss && !e.dashing) continue;
+     const isDashing = Boolean(e.dashing || e.dash || e.dashTelegraph || (e.state && /dash|charge|rush|telegraph/i.test(String(e.state))));
+      if (!e.isBoss && !isDashing) continue;
       const safeR = mBossSafetyRadius(e, avoidRadius);
       const dx = nx - e.x;
       const dy = ny - e.y;
       const dist = Math.hypot(dx, dy);
       if (dist < safeR) {
-        penalty += (safeR - dist) * (e.dashing ? 6.0 : 3.2);
+        penalty += (safeR - dist) * (isDashing ? 6.0 : 3.2);
       }
-      if (e.dashing && (e.dirX !== 0 || e.dirY !== 0)) {
+      if (isDashing && (e.dirX !== 0 || e.dirY !== 0)) {
         const len = Math.hypot(e.dirX, e.dirY) || 1;
         const ux = e.dirX / len;
         const uy = e.dirY / len;
@@ -847,10 +850,18 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
       const d = Math.hypot(nx - e.x, ny - e.y);
-      const r = e.isBoss ? mBossSafetyRadius(e, avoidRadius) : avoidRadius;
-      if (d < r) {
-        score -= (r - d) * 4.5 * profile.avoidWeight;
-      }
+    if (e.isBoss) {
+        const hardR = mBossSafetyRadius(e, avoidRadius);
+        const warnR = Math.max(520, hardR + 220);
+        if (d < hardR) {
+          score -= 1e9;
+        } else if (d < warnR) {
+          const r = (warnR - d) / warnR;
+          score -= 35000 * r * r;
+        }
+      } else if (d < avoidRadius) {
+        score -= (avoidRadius - d) * 4.5 * profile.avoidWeight;
+    }
     }
 
     // Boss 冲锋惩罚
@@ -882,7 +893,43 @@ focusKeep: true, advOverride: false, advSkillMulti: {}, advFireDrop: -1, advMagn
     const py = Number(pNode.y || 0);
     const avoidRadius = clampNum(state.cfg && state.cfg.moveAvoidRadius, 60, 2000, CONFIG.MOVE_ENEMY_AVOID_RADIUS);
     const profile = mMoveProfile(w, player);
-
+    const bosses = enemies.filter(e => e.isBoss);
+    if (bosses.length > 0) {
+      let nearestBoss = null;
+let nearestDist = Infinity;
+for (let i = 0; i < bosses.length; i++) {
+const b = bosses[i];
+const dist = Math.hypot(px - b.x, py - b.y);
+if (dist < nearestDist) {
+nearestDist = dist;
+nearestBoss = b;
+}
+}
+      if (nearestBoss && nearestDist < 520) {
+        const len = nearestDist || 1;
+        const ax = (px - nearestBoss.x) / len;
+        const ay = (py - nearestBoss.y) / len;
+        const dotT = moveState.lastDirX * (-ay) + moveState.lastDirY * ax;
+        const side = dotT >= 0 ? 1 : -1;
+        const tx = -ay * side;
+        const ty = ax * side;
+        let ux = ax + tx * 0.35;
+        let uy = ay + ty * 0.35;
+        const uLen = Math.hypot(ux, uy) || 1;
+        ux /= uLen;
+        uy /= uLen;
+        const smooth = nearestDist < 360 ? 0.1 : 0.5;
+        const hasLast = moveState.lastDirX !== 0 || moveState.lastDirY !== 0;
+        let fx = hasLast ? (moveState.lastDirX * smooth + ux * (1 - smooth)) : ux;
+        let fy = hasLast ? (moveState.lastDirY * smooth + uy * (1 - smooth)) : uy;
+        const fLen = Math.hypot(fx, fy) || 1;
+        fx /= fLen;
+        fy /= fLen;
+        moveState.lastDirX = fx;
+        moveState.lastDirY = fy;
+        return { x: fx, y: fy };
+      }
+    }
     let needMove = false;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
