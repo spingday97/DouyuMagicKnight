@@ -20,7 +20,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 public class FloatingKeepAliveService extends Service {
-    private static final String CHANNEL_ID = "wm_keep_alive";
+    private static final String CHANNEL_ID = "mk_keep_alive";
     private WindowManager windowManager;
     private FrameLayout floatingRoot;
     private WindowManager.LayoutParams params;
@@ -63,8 +63,8 @@ public class FloatingKeepAliveService extends Service {
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         if (windowManager == null) return;
 
-        int w = dp(34);
-        int h = dp(34);
+        int w = dp(36);
+        int h = dp(36);
         params = new WindowManager.LayoutParams(
                 w, h,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -77,7 +77,6 @@ public class FloatingKeepAliveService extends Service {
 
         floatingRoot = new FrameLayout(this);
 
-        // Attach live WebView underneath the compact badge so rAF continues running at full speed
         WebViewHolder.detachFromParent();
         if (WebViewHolder.webView != null) {
             WebViewHolder.webView.setVisibility(View.VISIBLE);
@@ -87,16 +86,15 @@ public class FloatingKeepAliveService extends Service {
                     FrameLayout.LayoutParams.MATCH_PARENT));
         }
 
-        // Compact pill overlay on top
         TextView badge = new TextView(this);
-        badge.setText("斗鱼魔法骑士");
+        badge.setText("⚔️");
         badge.setTextColor(Color.WHITE);
-        badge.setTextSize(14); badge.setAlpha(0.85f);
+        badge.setTextSize(15);
+        badge.setAlpha(0.88f);
         badge.setGravity(Gravity.CENTER);
-        badge.getPaint().setFakeBoldText(true);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.parseColor("#8C161922"));
-        bg.setCornerRadius(dp(17));
+        bg.setCornerRadius(dp(18));
         bg.setStroke(dp(1), Color.parseColor("#44FFFFFF"));
         badge.setBackground(bg);
 
@@ -171,4 +169,3 @@ public class FloatingKeepAliveService extends Service {
     public IBinder onBind(Intent intent) {
         return null;
     }
-}
