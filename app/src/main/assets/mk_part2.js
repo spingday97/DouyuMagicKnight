@@ -151,7 +151,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
    const gw = getGameWindow(); if (!gw) return false; const pNode = safe(() => getPauseNode(gw)); if (!pNode || pNode.active === false || pNode.activeInHierarchy === false) return false; const comps = pNode._components || []; const r = comps.find((c) => c && (c.mode !== undefined || typeof c.exitGame === 'function')); if (r && r.mode === 'death') { if (typeof r.exitGame === 'function') { r.exitGame(); return true; } } const fs = safe(() => getFightS(gw)); if (fs && typeof fs.resumeFromPause === 'function') { fs.resumeFromPause(); return true; } return false;
   }
 
-  async function handleFightStop() { const gw = getGameWindow(); if (!gw || !gw.cc || !gw.cc.find) return false; const fsNode = safe(() => gw.cc.find('Canvas/popupParent/fightStop')); if (!fsNode || !fsNode.active || fsNode.activeInHierarchy === false) return false; const comps = fsNode._components || []; const comp = comps.find((c) => c && typeof c.collectBtnEvent === 'function' && !c.isActionLocked); if (comp) { comp.collectBtnEvent(); return true; } return false; }
+  async function handleFightStop() { const gw = getGameWindow(); if (!gw) return false; if (gw.cc && gw.cc.find) { let fsNode = safe(() => gw.cc.find('Canvas/popupParent/fightStop')); if (!fsNode || !fsNode.active || fsNode.activeInHierarchy === false) { fsNode = safe(() => findAll(gw, (n) => n && n.name === 'fightStop' && n.activeInHierarchy)[0]); } if (fsNode && fsNode.active !== false && fsNode.activeInHierarchy !== false) { const comps = fsNode._components || fsNode.components || []; const c = comps.find((x) => x && typeof x.collectBtnEvent === 'function'); if (c) { if (!c.isActionLocked) { c.collectBtnEvent(); return true; } return false; } } } return !!safe(() => clickElByText(gw, '收下', true)); }
    
 
   // ==================== 3. 自动换英雄与自动开箱 ====================
@@ -945,16 +945,16 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
     const baseMs = clamp(Number(CONFIG.LOOP_MS || 450), 150, 3000);
     try {
         if (flagOn('enabled')) {
-        const fighting = inBattle();
+        const stopped = await handleFightStop(); await handlePauseOrDeath(); if (stopped) { const gw1 = getGameWindow(); if (gw1) safe(() => mReleaseJoystick(getFightView(gw1))); _wasInBattle = false; const lastInc = Number(lsBusField('_lastBattleIncAt') || 0); if (nowMs() - lastInc > 5000) { lsBusField('_lastBattleIncAt', nowMs()); const total = Number(lsBusField('totalRounds') || 0) + 1; lsBusField('totalRounds', total); const cur = currentHeroAsset(); const hMap = lsBusField('heroRoundsDone') || {}; hMap[cur] = Number(hMap[cur] || 0) + 1; lsBusField('heroRoundsDone', hMap); planPaceAfterBattle(); } } else { const fighting = inBattle();
         if (fighting) {
           _wasInBattle = true;
           await trySelectCard();
           await autoPickChests();
             const gw = getGameWindow();    if (flagOn('autoMove')) updateMoveTimer(gw); if (flagOn('boostEnabled') || flagOn('lockHP') || flagOn('autoHeal')) { updateStatsTimer(gw); applyStats(gw); }
-          await handlePauseOrDeath();
+          // handlePauseOrDeath handled above
         } else { const gw1 = getGameWindow(); if (gw1) safe(() => mReleaseJoystick(getFightView(gw1)));
-          const stopped = await handleFightStop();
-          if (_wasInBattle || stopped) {
+          // handleFightStop handled above
+          if (_wasInBattle) {
             _wasInBattle = false;
             const lastInc = Number(lsBusField('_lastBattleIncAt') || 0);
             if (nowMs() - lastInc > 5000) {
@@ -970,7 +970,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
           }
           await maybeSwitchHero();
           await autoOpenBoxIfAny();
-          await tryStartGame();
+          await tryStartGame(); }
         }
       }
     } catch (e) {
