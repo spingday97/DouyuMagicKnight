@@ -546,20 +546,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
     return score;
   }
 
-  function pickCardIdx(opts) {
-    if (!Array.isArray(opts) || !opts.length) return -1;
-    const owned = ownedSkillTypes(); const hasSkill = opts.some(o => o && o.isPassive === false);
-    let bestIdx = 0;
-    let bestScore = -Infinity;
-    for (let i = 0; i < opts.length; i++) {
-      const o = opts[i]; const sc = (!o || (hasSkill && o.isPassive !== false)) ? -1 : (scoreOption(o, owned) - (!hasSkill && /propRadius/i.test(String(o.type || o.id || o.name || '')) ? 10000 : 0));
-      if (sc > bestScore) {
-        bestScore = sc;
-        bestIdx = i;
-      }
-    }
-    return bestIdx;
-  }
+  function pickCardIdx(cards) { if (!Array.isArray(cards) || !cards.length || !flagOn('autoSkill', true)) return -1; const active = []; for (let i = 0; i < cards.length; i++) { const d = cards[i] || {}; if (d.isPassive === false) active.push({ i, d }); } if (active.length) { const upgradable = active.filter(x => (Number(x.d.level) || 0) > 0).sort((a, b) => (Number(b.d.level) || 0) - (Number(a.d.level) || 0)); if (upgradable.length) return upgradable[0].i; if (String(state.cfg.skillPriority || '').trim()) { let bestIdx = -1, bestRank = Infinity; for (const x of active) { const r = manualPrioRank(dispName(x.d)); if (r >= 0 && r < bestRank) { bestRank = r; bestIdx = x.i; } } if (bestIdx >= 0) return bestIdx; } return active[0].i; } for (let i = 0; i < cards.length; i++) { const d = cards[i] || {}; if (!/propRadius/i.test(String(d.type || d.id || d.name || ''))) return i; } return 0; }
 
   function pickTargetIdx(targets) {
     if (!Array.isArray(targets) || !targets.length) return 0;
@@ -571,7 +558,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
   async function trySelectCard() {
     if (Date.now() - (state._lastTouchAt || 0) < 3000) return false;
     if (!flagOn('autoSkill', true)) return false;
-   const gw = getGameWindow(); if (!gw) return false; const fs = safe(() => getFightS(gw)); const node = safe(() => getPopupNode(gw)); if (!node || !node.active || node.activeInHierarchy === false) return false; const popupComp = safe(() => getPopupComp(node)); if (!popupComp) return false; const opts = Array.isArray(popupComp.cardItems) ? popupComp.cardItems : []; if (!opts.length) return false; const fp = popupFingerprint(opts); if (fp && fp === _lastPopupFp && nowMs() - _lastPopupAt < 1500) return false; _lastPopupFp = fp; _lastPopupAt = nowMs(); const idx = pickCardIdx(opts); if (idx < 0 || !popupComp.cardItems[idx]) return false; await sleep(350 + Math.floor(Math.random() * 600)); if ('isSelectionLocked' in popupComp) popupComp.isSelectionLocked = false; if (fs && 'isSelectionLocked' in fs) fs.isSelectionLocked = false; if (typeof popupComp.selectCard === 'function') { popupComp.selectCard(popupComp.cardItems[idx]); return true; } return false;
+   const gw = getGameWindow(); if (!gw) return false; const fightS = safe(() => getFightS(gw)); const node = safe(() => getPopupNode(gw)); if (!node || !node.active || node.activeInHierarchy === false) return false; const popupComp = safe(() => getPopupComp(node)); if (!popupComp) return false; const cardItems = Array.isArray(popupComp.cardItems) ? popupComp.cardItems : []; if (!cardItems.length) return false; const opts = safe(() => (fightS && typeof fightS.getServerSkillChoiceOptions === 'function' ? fightS.getServerSkillChoiceOptions() : []), []); const cards = cardItems.map((item, i) => { const d = (item && item.data) || opts[i] || {}; return d; }); const fp = popupFingerprint(cards); if (fp && fp === _lastPopupFp && nowMs() - _lastPopupAt < 1500) return false; _lastPopupFp = fp; _lastPopupAt = nowMs(); const idx = pickCardIdx(cards); const chosenItem = cardItems[idx]; if (idx < 0 || !chosenItem) return false; await sleep(350 + Math.floor(Math.random() * 501)); if ('isSelectionLocked' in popupComp) popupComp.isSelectionLocked = false; if (fightS && 'isSelectionLocked' in fightS) fightS.isSelectionLocked = false; if (typeof popupComp.selectCard === 'function') { popupComp.selectCard(chosenItem); return true; } return false;
   }
 
   // ==================== 5. 完整手机端适配 setupUI() ====================
@@ -647,13 +634,7 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
           </div>
         </div>
         <div class="d3-sec closed">
-          <div class="d3-sec-hd"><span>3. 技能设置(排序与文本匹配)</span><span>▾</span></div>
-          <div class="d3-sec-bd">
-            ${mkCheck('f-autoSkill', '自动选卡', flagOn('autoSkill', true))}
-            ${mkInput('f-skillPriority', '优先级关键词/正则', c.skillPriority ?? '斩击,飞剑,火球,雷击,护盾,攻击,暴击')}
-            ${mkInput('f-atkCardWeight', '攻击卡加权', c.atkCardWeight ?? 25, 'number')}
-            ${mkInput('f-ownedSkillWeight', '已有技能加权', c.ownedSkillWeight ?? 15, 'number')}
-          </div>
+          <div class="d3-sec-hd"><span>3. 技能设置</span><span>▾</span></div><div class="d3-sec-bd">${mkCheck('f-autoSkill', '自动选主动技能（开启即优先只选主动技能）', flagOn('autoSkill', true))}${mkInput('f-skillPriority', '偏好主动技能（可选，逗号分隔）', c.skillPriority ?? '')}</div>
         </div>
         <div class="d3-sec closed">
           <div class="d3-sec-hd"><span>4. 走位避伤</span><span>▾</span></div>
@@ -757,8 +738,6 @@ const PACE_STORE_KEY = '__mk_pace_v752__';
         sleepEndMin: Number(g('f-sleepEndMin').value || 450),
         autoSkill: g('f-autoSkill').checked,
         skillPriority: g('f-skillPriority').value,
-        atkCardWeight: Number(g('f-atkCardWeight').value || 25),
-        ownedSkillWeight: Number(g('f-ownedSkillWeight').value || 15),
         autoMove: g('f-autoMove').checked,
         moveAvoidRadius: Number(g('f-moveAvoidRadius').value || 120),
         autoHeal: g('f-autoHeal').checked,
